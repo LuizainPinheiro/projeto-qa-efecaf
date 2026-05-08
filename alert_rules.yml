@@ -1,0 +1,97 @@
+groups:
+
+  # ─── ALERTAS DE PERFORMANCE DA PLATAFORMA (k6) ──────────────────────────────
+  - name: performance_efecaf
+    rules:
+
+      # Dispara quando 95% das requisições demoram mais de 3 segundos
+      - alert: TempoRespostaAlto
+        expr: k6_http_req_duration_p95 > 3000
+        for: 1m
+        labels:
+          severity: critical
+          equipe: backend
+        annotations:
+          summary: "Tempo de resposta crítico na E-Fecaf"
+          description: "p95 está em {{ $value | humanize }}ms — limite é 3000ms. Verificar gargalos no servidor."
+
+      # Dispara quando mais de 2% das requisições retornam erro
+      - alert: TaxaErrosAlta
+        expr: rate(k6_http_req_failed_total[5m]) > 0.02
+        for: 1m
+        labels:
+          severity: critical
+          equipe: backend
+        annotations:
+          summary: "Taxa de erros HTTP acima do limite"
+          description: "{{ $value | humanizePercentage }} de erros nos últimos 5 min — limite é 2%."
+
+      # Dispara quando a taxa de requisições cai a zero
+      - alert: PlataformaIndisponivel
+        expr: rate(k6_http_reqs_total[2m]) == 0
+        for: 2m
+        labels:
+          severity: critical
+          equipe: backend
+        annotations:
+          summary: "Plataforma E-Fecaf sem responder"
+          description: "Nenhuma requisição processada nos últimos 2 minutos. Possível queda total do sistema."
+
+  # ─── ALERTAS DE INFRAESTRUTURA (node-exporter) ──────────────────────────────
+  - name: infraestrutura_efecaf
+    rules:
+
+      # Dispara quando qualquer serviço monitorado fica offline
+      - alert: ServicoFoDoAr
+        expr: up == 0
+        for: 1m
+        labels:
+          severity: critical
+          equipe: infra
+        annotations:
+          summary: "Serviço offline: {{ $labels.job }}"
+          description: "O serviço {{ $labels.instance }} está inacessível há mais de 1 minuto."
+
+      # Alerta de aviso quando CPU ultrapassa 70%
+      - alert: UsoCPUAltoWarning
+        expr: 100 - (avg by(instance) (irate(node_cpu_seconds_total{mode="idle"}[5m])) * 100) > 70
+        for: 5m
+        labels:
+          severity: warning
+          equipe: infra
+        annotations:
+          summary: "CPU elevada no servidor"
+          description: "CPU em {{ $value | humanize }}% por mais de 5 minutos (limite warning: 70%)."
+
+      # Alerta crítico quando CPU ultrapassa 90%
+      - alert: UsoCPUAltoCritico
+        expr: 100 - (avg by(instance) (irate(node_cpu_seconds_total{mode="idle"}[5m])) * 100) > 90
+        for: 2m
+        labels:
+          severity: critical
+          equipe: infra
+        annotations:
+          summary: "CPU em nível crítico — risco de queda"
+          description: "CPU em {{ $value | humanize }}% por mais de 2 minutos. Escalonar servidores imediatamente."
+
+      # Dispara quando a memória disponível cai abaixo de 15%
+      - alert: MemoriaInsuficiente
+        expr: (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes) * 100 < 15
+        for: 2m
+        labels:
+          severity: critical
+          equipe: infra
+        annotations:
+          summary: "Memória RAM crítica"
+          description: "Apenas {{ $value | humanize }}% de memória disponível. Risco de OOM killer."
+
+      # Dispara quando disco ultrapassa 85% de uso
+      - alert: EspacoDiscoAlto
+        expr: (1 - (node_filesystem_avail_bytes / node_filesystem_size_bytes)) * 100 > 85
+        for: 5m
+        labels:
+          severity: warning
+          equipe: infra
+        annotations:
+          summary: "Disco com pouco espaço"
+          description: "Disco {{ $labels.mountpoint }} com {{ $value | humanize }}% de uso (limite: 85%)."

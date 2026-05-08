@@ -1,0 +1,35 @@
+global:
+  scrape_interval: 15s        
+  evaluation_interval: 15s    
+
+# ─── INTEGRAÇÃO COM ALERTMANAGER ──────────────────────────────────────────────
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: ['alertmanager:9093']
+
+# ─── ARQUIVO DE REGRAS DE ALERTA ──────────────────────────────────────────────
+rule_files:
+  - 'alert_rules.yml'
+
+# ─── FONTES DE MÉTRICAS (SCRAPE TARGETS) ──────────────────────────────────────
+scrape_configs:
+
+  - job_name: 'prometheus'
+    static_configs:
+      - targets: ['localhost:9090']
+
+  # Node-exporter: CPU, memória, disco e rede do servidor
+  - job_name: 'node-exporter'
+    static_configs:
+      - targets: ['node-exporter:9100']
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: instance
+        replacement: 'servidor-efecaf'
+
+  # Alertmanager: monitora a saúde do sistema de alertas
+  - job_name: 'alertmanager'
+    static_configs:
+      - targets: ['alertmanager:9093']
+

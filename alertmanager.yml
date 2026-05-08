@@ -1,0 +1,53 @@
+global:
+  resolve_timeout: 5m  
+
+# ─── ROTEAMENTO DE ALERTAS ────────────────────────────────────────────────────
+route:
+  group_by: ['alertname', 'equipe']   
+  group_wait: 30s                     
+  group_interval: 5m                  
+  repeat_interval: 1h                 
+
+  receiver: 'email-efecaf'           
+
+  # Roteamento específico por severidade
+  routes:
+    - match:
+        severity: critical
+      receiver: 'email-efecaf'        
+      continue: true
+
+    - match:
+        severity: warning
+      receiver: 'email-efecaf'       
+
+# ─── RECEPTORES (canais de notificação) ───────────────────────────────────────
+receivers:
+
+  - name: 'email-efecaf'
+    email_configs:
+      - to: 'equipe-tech@efecaf.com'
+        from: 'alertas-monitoramento@efecaf.com'
+        smarthost: 'smtp.gmail.com:587'
+        auth_username: 'alertas-monitoramento@efecaf.com'
+        auth_password: 'SUBSTITUIR_PELA_SENHA_DO_EMAIL'
+        require_tls: true
+        send_resolved: true         
+        headers:
+          Subject: '[E-Fecaf] {{ .Status | toUpper }} — {{ .GroupLabels.alertname }}'
+        html: |
+          <h2>Alerta: {{ .GroupLabels.alertname }}</h2>
+          {{ range .Alerts }}
+          <p><strong>Severidade:</strong> {{ .Labels.severity }}</p>
+          <p><strong>Descrição:</strong> {{ .Annotations.description }}</p>
+          <p><strong>Início:</strong> {{ .StartsAt.Format "02/01/2006 15:04" }}</p>
+          <hr>
+          {{ end }}
+
+# ─── SUPRESSÃO DE ALERTAS REDUNDANTES ────────────────────────────────────────
+inhibit_rules:
+  - source_match:
+      severity: 'critical'
+    target_match:
+      severity: 'warning'
+    equal: ['alertname']
